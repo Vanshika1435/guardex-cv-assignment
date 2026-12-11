@@ -4,13 +4,14 @@ import numpy as np
 
 
 def find_round_color_objects(
+    bgr_smooth,
     hsv,
     masks_hsv,
-    min_area=250,
-    max_area=250000,
-    min_circularity=0.18,
-    fg_thresh=85,
-    close_ksize=13,
+    min_area=800,
+    max_area=65000,
+    min_circularity=0.25,
+    fg_thresh=70,
+    close_ksize=11,
 ):
     combined_mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
     for lower, upper in masks_hsv:
@@ -36,8 +37,7 @@ def find_round_color_objects(
     markers = markers + 1
     markers[unknown == 255] = 0
 
-    color_img = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
-    markers = cv2.watershed(color_img, markers)
+    markers = cv2.watershed(bgr_smooth, markers)
 
     boxes = []
     for marker_id in range(2, num_markers + 1):
@@ -67,7 +67,7 @@ def find_round_color_objects(
             if inter_x2 > inter_x1 and inter_y2 > inter_y1:
                 inter_area = (inter_x2 - inter_x1) * (inter_y2 - inter_y1)
                 min_box_area = min(w * h, ew * eh)
-                if inter_area / max(1, min_box_area) > 0.55:
+                if inter_area / max(1, min_box_area) > 0.45:
                     is_duplicate = True
                     break
 
@@ -91,22 +91,20 @@ def find_objects(image_path, output_path="output_labeled.jpg"):
     blurred = cv2.GaussianBlur(img, (7, 7), 0)
     hsv = cv2.cvtColor(blurred, cv2.COLOR_BGR2HSV)
 
-    # Red / pinkish-red apples (hue wraps around 0/179 in OpenCV)
     apple_ranges = [
-        ((0, 40, 45), (9, 255, 255)),
-        ((165, 40, 45), (179, 255, 255)),
+        ((0, 45, 50), (8, 255, 255)),
+        ((166, 45, 50), (179, 255, 255)),
     ]
 
-    # Oranges
     orange_ranges = [
-        ((10, 65, 55), (27, 255, 255)),
+        ((7, 55, 50), (29, 255, 255)),
     ]
 
     apple_boxes = find_round_color_objects(
-        hsv, apple_ranges, min_area=250, min_circularity=0.20, fg_thresh=85, close_ksize=13
+        blurred, hsv, apple_ranges, min_area=900, max_area=65000, min_circularity=0.25, fg_thresh=80, close_ksize=11
     )
     orange_boxes = find_round_color_objects(
-        hsv, orange_ranges, min_area=250, min_circularity=0.18, fg_thresh=85, close_ksize=13
+        blurred, hsv, orange_ranges, min_area=500, max_area=120000, min_circularity=0.14, fg_thresh=50, close_ksize=9
     )
 
     annotated = img.copy()
