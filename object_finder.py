@@ -8,10 +8,10 @@ def find_round_color_objects(
     hsv,
     masks_hsv,
     min_area=800,
-    max_area=65000,
-    min_circularity=0.25,
-    fg_thresh=70,
-    close_ksize=11,
+    max_area=130000,
+    min_circularity=0.22,
+    fg_thresh=60,
+    close_ksize=7,
 ):
     combined_mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
     for lower, upper in masks_hsv:
@@ -30,18 +30,22 @@ def find_round_color_objects(
     dist_norm = dist / dist.max()
     _, sure_fg = cv2.threshold((dist_norm * 255).astype(np.uint8), fg_thresh, 255, cv2.THRESH_BINARY)
 
-    sure_bg = cv2.dilate(clean, kernel_close, iterations=2)
-    unknown = cv2.subtract(sure_bg, sure_fg)
+    # Keep background strictly outside clean mask so watershed doesn't flood the table
+    sure_bg = cv2.dilate(clean, kernel_open, iterations=2)
+    bg_outside = cv2.bitwise_not(sure_bg)
+    unknown = cv2.subtract(clean, sure_fg)
 
     num_markers, markers = cv2.connectedComponents(sure_fg)
     markers = markers + 1
+    markers[bg_outside == 255] = 1
     markers[unknown == 255] = 0
 
     markers = cv2.watershed(bgr_smooth, markers)
 
     boxes = []
     for marker_id in range(2, num_markers + 1):
-        region = np.uint8(markers == marker_id)
+        # Constrain region strictly to clean color mask
+        region = np.uint8((markers == marker_id) & (clean > 0))
         cnts, _ = cv2.findContours(region, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         if not cnts:
             continue
@@ -67,7 +71,7 @@ def find_round_color_objects(
             if inter_x2 > inter_x1 and inter_y2 > inter_y1:
                 inter_area = (inter_x2 - inter_x1) * (inter_y2 - inter_y1)
                 min_box_area = min(w * h, ew * eh)
-                if inter_area / max(1, min_box_area) > 0.45:
+                if inter_area / max(1, min_box_area) > 0.5:
                     is_duplicate = True
                     break
 
@@ -97,14 +101,14 @@ def find_objects(image_path, output_path="output_labeled.jpg"):
     ]
 
     orange_ranges = [
-        ((7, 55, 50), (29, 255, 255)),
+        ((8, 70, 60), (27, 255, 255)),
     ]
 
     apple_boxes = find_round_color_objects(
-        blurred, hsv, apple_ranges, min_area=900, max_area=65000, min_circularity=0.25, fg_thresh=80, close_ksize=11
+        blurred, hsv, apple_ranges, min_area=900, max_area=130000, min_circularity=0.25, fg_thresh=80, close_ksize=9
     )
     orange_boxes = find_round_color_objects(
-        blurred, hsv, orange_ranges, min_area=500, max_area=120000, min_circularity=0.14, fg_thresh=50, close_ksize=9
+        blurred, hsv, orange_ranges, min_area=800, max_area=130000, min_circularity=0.22, fg_thresh=60, close_ksize=7
     )
 
     annotated = img.copy()
