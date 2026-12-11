@@ -71,7 +71,7 @@ def find_round_color_objects(
             if inter_x2 > inter_x1 and inter_y2 > inter_y1:
                 inter_area = (inter_x2 - inter_x1) * (inter_y2 - inter_y1)
                 min_box_area = min(w * h, ew * eh)
-                if inter_area / max(1, min_box_area) > 0.5:
+                if inter_area / max(1, min_box_area) > 0.35:
                     is_duplicate = True
                     break
 
@@ -105,10 +105,10 @@ def find_objects(image_path, output_path="output_labeled.jpg"):
     ]
 
     apple_boxes = find_round_color_objects(
-        blurred, hsv, apple_ranges, min_area=900, max_area=130000, min_circularity=0.25, fg_thresh=80, close_ksize=9
+        blurred, hsv, apple_ranges, min_area=1800, max_area=130000, min_circularity=0.25, fg_thresh=80, close_ksize=9
     )
     orange_boxes = find_round_color_objects(
-        blurred, hsv, orange_ranges, min_area=800, max_area=130000, min_circularity=0.22, fg_thresh=60, close_ksize=7
+        blurred, hsv, orange_ranges, min_area=600, max_area=160000, min_circularity=0.15, fg_thresh=45, close_ksize=7
     )
 
     annotated = img.copy()
